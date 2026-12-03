@@ -5,7 +5,7 @@ It is shared by the Home Assistant integration and the add-on.
 
 from .economics import Costs, Economics, evaluate
 from .models import Battery, Hour, HourResult, SimulationResult, Strategy, Totals
-from .simulate import simulate
+from .simulate import Timeline, simulate
 from .sizing import (
     ExpansionOption,
     ExpansionRecommendation,
@@ -28,6 +28,7 @@ __all__ = [
     "SimulationResult",
     "SizeResult",
     "Strategy",
+    "Timeline",
     "Totals",
     "default_sizes",
     "evaluate",

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from .economics import Costs, Economics, evaluate
 from .models import Battery, Hour, SimulationResult, Strategy
-from .simulate import simulate
+from .simulate import Timeline
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,7 +45,7 @@ def default_sizes(maximum_kwh: float = 30.0, step_kwh: float = 2.5) -> list[floa
 
 
 def recommend(
-    hours: Sequence[Hour],
+    hours: Sequence[Hour] | Timeline,
     template: Battery,
     strategy: Strategy,
     costs: Costs,
@@ -58,7 +58,8 @@ def recommend(
     """Simulate every size and return the one with the highest net value.
 
     ``template`` gives power, efficiency and grid limit; only the capacity
-    changes. With ``include_wear`` the battery's wear per kWh (from price
+    changes. ``hours`` may be a ``Timeline``, to share its work between
+    strategies. With ``include_wear`` the battery's wear per kWh (from price
     and cycle life) is charged in the simulation, so it is not cycled for
     less than it wears.
     """
@@ -68,10 +69,11 @@ def recommend(
         if include_wear
         else template.wear_cost_per_kwh
     )
+    timeline = hours if isinstance(hours, Timeline) else Timeline(hours, tz)
     results: list[SizeResult] = []
     for done, capacity in enumerate(capacities, start=1):
         battery = replace(template, capacity_kwh=capacity, wear_cost_per_kwh=wear)
-        simulation = simulate(hours, battery, strategy, tz=tz)
+        simulation = timeline.simulate(battery, strategy)
         economics = evaluate(
             capacity, simulation.annual_savings, simulation.annual_cycles, costs
         )
@@ -118,7 +120,7 @@ class ExpansionRecommendation:
 
 
 def recommend_expansion(
-    hours: Sequence[Hour],
+    hours: Sequence[Hour] | Timeline,
     template: Battery,
     strategy: Strategy,
     costs: Costs,
@@ -149,10 +151,11 @@ def recommend_expansion(
         else template.wear_cost_per_kwh
     )
     total_runs = len(extra) + 1
+    timeline = hours if isinstance(hours, Timeline) else Timeline(hours, tz)
 
     def run(capacity: float) -> SimulationResult:
         battery = replace(template, capacity_kwh=capacity, wear_cost_per_kwh=wear)
-        return simulate(hours, battery, strategy, tz=tz)
+        return timeline.simulate(battery, strategy)
 
     existing = run(existing_kwh)
     if progress is not None:

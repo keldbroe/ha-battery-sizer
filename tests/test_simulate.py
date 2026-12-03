@@ -8,7 +8,13 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.battery_sizer.engine import Battery, Hour, Strategy, simulate
+from custom_components.battery_sizer.engine import (
+    Battery,
+    Hour,
+    Strategy,
+    Timeline,
+    simulate,
+)
 
 TZ = ZoneInfo("Europe/Copenhagen")
 
@@ -339,3 +345,37 @@ def test_a_full_year_of_months_uses_month_averages() -> None:
     assert jan_daily == pytest.approx((2.0 + 5.0) / 2, rel=0.05)
     plain = result.total.savings * 8760 / result.total.hours
     assert result.annual_savings < plain
+
+
+def test_a_shared_timeline_gives_the_same_result_as_one_run_each() -> None:
+    """Sizes from tiny to far too large; the large ones reuse a smaller run."""
+    rng = random.Random(4)
+    start = datetime(2026, 2, 20, tzinfo=TZ)
+    hours = [
+        Hour(
+            start + timedelta(hours=i),
+            rng.uniform(0, 1.5),
+            rng.uniform(0, 3) if 9 <= (i % 24) <= 16 else 0.0,
+            rng.uniform(1, 4),
+            rng.uniform(0, 1.5),
+        )
+        for i in range(24 * 45)
+    ]
+    rng.shuffle(hours)
+    timeline = Timeline(hours, TZ)
+    for strategy in Strategy:
+        for capacity in (0, 0.5, 2, 5, 10, 40, 80, 160):
+            battery = Battery(
+                capacity,
+                power_kw=4,
+                usable_fraction=0.9,
+                round_trip_efficiency=0.9,
+                wear_cost_per_kwh=0.1,
+                grid_limit_kw=6,
+            )
+            shared = timeline.simulate(battery, strategy, keep_hourly=True)
+            alone = simulate(hours, battery, strategy, tz=TZ, keep_hourly=True)
+            assert shared.hourly == alone.hourly
+            assert shared.by_month == alone.by_month
+            assert shared.total == alone.total
+    assert timeline._unlimited, "no run was found where capacity did not limit"
