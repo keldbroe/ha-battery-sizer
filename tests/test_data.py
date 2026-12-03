@@ -157,7 +157,7 @@ async def test_energy_in_wh_and_prices_per_mwh_or_in_ore_are_converted(hass) -> 
     hour = loaded.hours[0]
     assert hour.import_kwh == pytest.approx(1.5)
     assert hour.buy_price == pytest.approx(2.5)
-    assert hour.sell_price == pytest.approx(0.6 - 0.05)
+    assert hour.sell_price == pytest.approx(0.6 - 0.03)
 
 
 @pytest.mark.usefixtures("recorder_mock")

@@ -250,10 +250,13 @@ async def test_results_command_feeds_the_panel(hass, loads, hass_ws_client) -> N
     assert item["entry_id"] == entry.entry_id
     assert item["status_entity"].startswith("sensor.")
     assert item["lifetime_years"] == 10
+    assert item["discount_rate"] == 0
     result = item["result"]
     assert result["hours"] == 24 * 60
     own = result["strategies"]["self_consumption"]
     assert own["verdict"] == "pays_off"
+    # Few cycles: the option lasts its full ten years.
+    assert own["lifetime_years"] == 10
     assert own["sizes"]
     assert [row["month"] for row in own["monthly"]] == list(range(1, 13))
     by_month = {row["month"]: row for row in own["monthly"]}

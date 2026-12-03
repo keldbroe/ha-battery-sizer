@@ -38,7 +38,7 @@
         "data_description": {
           "buy_price_statistic": "kr/kWh med tariffer, afgifter og moms.",
           "sell_price_statistic": "kr/kWh. Som privat sælger får du ikke moms oveni.",
-          "sell_deduction": "Det dit elselskab og nettet beholder pr. solgt kWh (handelsgebyr og indfødningstarif). Det trækkes fra salgsprisen. Typisk 0,02-0,10 kr/kWh; se din afregning."
+          "sell_deduction": "Gebyret pr. solgt kWh til den, der aftager din strøm. Det trækkes fra spotprisen uden moms, som er det, du får. Typisk 0,01-0,05 kr/kWh; se din aftale."
         }
       },
       "check": {
@@ -146,7 +146,7 @@
         "data_description": {
           "buy_price_statistic": "kr/kWh med tariffer, afgifter og moms.",
           "sell_price_statistic": "kr/kWh. Som privat sælger får du ikke moms oveni.",
-          "sell_deduction": "Det dit elselskab og nettet beholder pr. solgt kWh (handelsgebyr og indfødningstarif). Det trækkes fra salgsprisen. Typisk 0,02-0,10 kr/kWh; se din afregning."
+          "sell_deduction": "Gebyret pr. solgt kWh til den, der aftager din strøm. Det trækkes fra spotprisen uden moms, som er det, du får. Typisk 0,01-0,05 kr/kWh; se din aftale."
         }
       },
       "check": {
@@ -238,7 +238,7 @@
         "usable_pct": "Hvor meget af batteriets nominelle kapacitet der faktisk må bruges. Typisk 90–95 % for LFP-batterier. Holder inverteren batteriet mellem fx 10 og 90 %, er det 80 %.",
         "efficiency_pct": "Hvor meget af 1 kWh lagt ind i batteriet der kommer ud igen, med inverterens tab. Typisk 85–92 %; 90 % er et godt bud.",
         "grid_limit_kw": "Det mest, du må trække fra eller sende til nettet ad gangen. **0 = ingen grænse.** 3×25 A er ca. 17 kW, 3×35 A ca. 24 kW. Betyder mest ved handel, hvor batteriet lader hurtigt fra nettet, mens huset også bruger strøm.",
-        "sell_deduction": "Det dit elselskab og nettet beholder pr. kWh, du sælger (handelsgebyr og indfødningstarif). Det trækkes fra spotprisen. Se din afregning; typisk 0,02–0,10 kr/kWh.",
+        "sell_deduction": "I Danmark får du spotprisen uden moms for den strøm, du sælger, minus et gebyr pr. kWh til den, der aftager den. Det er det gebyr. Se din aftale; typisk 0,01–0,05 kr/kWh.",
         "battery_price_per_kwh": "Prisen for én kWh batteri mere: ekstra moduler eller celler. Ved en udvidelse er det den, der bruges.\n\nDen bruges også til sliddet: batteriprisen delt med antal cyklusser er, hvad hver kWh gennem batteriet koster i slid.\n\nEksempel: 12.000 kr for 16 kWh = 750 kr/kWh.",
         "system_price": "Bruges **kun ved et nyt anlæg** (nuværende batteri = 0).\n\nSkriv prisen fra et tilbud på et helt anlæg: inverter, batteri og montering. Sammen med batteristørrelsen i tilbuddet regner beregneren ud, hvad anlægget koster ud over batteriet, og lægger det på som fast pris for alle størrelser.\n\n**0** = kun battericellerne koster noget. Så ser et nyt anlæg alt for godt ud.",
         "system_battery_kwh": "Hvor mange kWh batteri tilbuddet i anlægsprisen indeholder. Batteriet trækkes fra (kWh × batteripris); resten er den faste pris for inverter og montering.\n\nBruges **kun ved et nyt anlæg**.",

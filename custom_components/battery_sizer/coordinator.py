@@ -76,6 +76,8 @@ class Outcome:
     table: list[dict[str, Any]] = field(default_factory=list)
     # A typical year, month by month, for the option shown (for the panel).
     monthly: list[dict[str, Any]] = field(default_factory=list)
+    # How long the option shown lasts: its years or cycles, whichever ends first.
+    lifetime_years: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -414,4 +416,5 @@ def _outcome(
         cycles_per_year=round(economics.annual_cycles),
         table=table,
         monthly=monthly(simulation, baseline),
+        lifetime_years=round(economics.lifetime_years, 2),
     )

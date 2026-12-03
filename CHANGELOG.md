@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.1
+
+### Added
+
+- **Payback over time.** A new chart shows, for the option shown in each strategy, its value year by year: minus the investment at year 0, rising with the savings, up to its lifetime. Where a line crosses 0 the battery has paid for itself (marked), and where it ends is the net present value. The lifetime is a dashed line.
+
+### Changed
+
+- The chart by size or expansion starts at 0: no battery, or nothing added, saves nothing and costs nothing. Its payback tab is replaced by the new chart; the table still lists the payback time of every size.
+- Every chart's y axis says its unit: kr, kr/year or kWh.
+- With a battery already, the energy chart shows two bars per month: the battery you have, and the whole battery after the expansion. Before, it showed only the whole battery, next to savings that count only the expansion.
+- With a battery already, "Cycles per year" is labelled "(whole battery)".
+- The sell fee's help text now says what it is in Denmark: you are paid the spot price without VAT, minus a fee per kWh to whoever buys the power, typically 0.01–0.05 kr/kWh. Its default is 0.03 kr/kWh (was 0.05).
+
 ## 0.6.0
 
 ### Changed

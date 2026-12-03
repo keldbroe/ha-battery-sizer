@@ -4,7 +4,7 @@ from __future__ import annotations
 
 DOMAIN = "battery_sizer"
 NAME = "Batteri-beregner (DK)"
-VERSION = "0.6.0"
+VERSION = "0.6.1"
 
 # Where the hourly energy comes from.
 CONF_SOURCE = "source"
@@ -42,7 +42,7 @@ CONF_STEP_KWH = "step_kwh"
 CONF_HISTORY_YEARS = "history_years"
 
 DEFAULTS: dict[str, float] = {
-    CONF_SELL_DEDUCTION: 0.05,
+    CONF_SELL_DEDUCTION: 0.03,
     CONF_EXISTING_KWH: 0.0,
     CONF_POWER_KW: 5.0,
     CONF_USABLE_PCT: 90.0,
