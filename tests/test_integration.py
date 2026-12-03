@@ -6,6 +6,8 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -406,3 +408,79 @@ async def test_only_an_admin_can_change_settings(
     reply = await client.receive_json()
     assert reply["error"]["code"] == "unauthorized"
     assert entry.options == OPTIONS
+
+
+async def test_a_restart_shows_the_saved_result_without_calculating(
+    hass, loads
+) -> None:
+    entry = await _setup(hass)
+    before = _state(hass, "self_consumption_recommended_size", entry)
+    calculated = _state(hass, "last_calculation", entry).state
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(loads) == 1
+    after = _state(hass, "self_consumption_recommended_size", entry)
+    assert after.state == before.state
+    assert after.attributes["sizes"] == before.attributes["sizes"]
+    assert _state(hass, "last_calculation", entry).state == calculated
+    # The panel gets the saved result too.
+    from custom_components.battery_sizer.panel import results_payload
+
+    [item] = results_payload(hass)
+    assert item["result"]["strategies"]["grid_trading"]["monthly"]
+
+
+async def test_a_saved_result_older_than_a_day_is_calculated_again(
+    hass, loads, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entry = await _setup(hass)
+    later = coordinator_module.current_time() + timedelta(days=1, minutes=1)
+    monkeypatch.setattr(coordinator_module, "current_time", lambda: later)
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(loads) == 2
+
+
+async def test_a_saved_result_from_other_settings_is_not_shown(
+    hass, loads, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entry = await _setup(hass)
+
+    async def empty(hass, settings, now):
+        return LoadedData(hours=[], rows_by_statistic={"sensor.load_total": 0})
+
+    # New settings whose calculation fails: the old result must not show.
+    monkeypatch.setattr(coordinator_module, "async_load_hours", empty)
+    hass.config_entries.async_update_entry(entry, options={**OPTIONS, CONF_POWER_KW: 2})
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(loads) == 1
+    assert (
+        _state(hass, "self_consumption_recommended_size", entry).state == "unavailable"
+    )
+
+
+async def test_the_calculation_waits_until_home_assistant_has_started(
+    hass, loads
+) -> None:
+    hass.set_state(CoreState.not_running)
+    entry = await _setup(hass)
+    assert loads == []
+    assert (
+        _state(hass, "self_consumption_recommended_size", entry).state == "unavailable"
+    )
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(loads) == 1
+    assert float(_state(hass, "self_consumption_recommended_size", entry).state) == 6
+
+
+async def test_removing_the_entry_deletes_the_saved_result(
+    hass, loads, hass_storage
+) -> None:
+    entry = await _setup(hass)
+    key = f"{DOMAIN}.{entry.entry_id}"
+    assert key in hass_storage
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert key not in hass_storage

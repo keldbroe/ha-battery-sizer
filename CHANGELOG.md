@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **A restart no longer calculates while Home Assistant starts.** The last result is saved and shown at once after a restart. If it is less than a day old and was made with the same settings and version, it is kept until the daily update. Otherwise the calculation waits until Home Assistant has started.
+- **The calculation is about three times faster**, with the same results. What every battery size has in common (the planning windows, the ranked charge and discharge pairs, the months) is worked out once, and a size the capacity never limited is not planned again for larger sizes.
+
 ## 0.5.1
 
 ### Fixed

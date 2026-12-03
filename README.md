@@ -42,6 +42,8 @@ Har du sat **Energi-dashboardet** op, udfylder opsætningen selv elmåler, solce
 
 Beregningen kører i baggrunden efter opsætning, én gang i døgnet, efter hver ændring, og når du trykker **Beregn igen** eller kalder handlingen `battery_sizer.calculate`. Den kræver mindst 30 dage, hvor der er både energi og priser.
 
+Resultatet gemmes, så sensorerne viser det med det samme efter en genstart. Er det under et døgn gammelt og lavet med de samme indstillinger, regnes der ikke igen ved opstart. Ellers venter beregningen, til Home Assistant er startet, så den ikke forsinker opstarten.
+
 ### Hvilke statistikker skal jeg vælge?
 
 Beregneren bruger Home Assistants **langtidsstatistik**, time for time. En sensor er kun med, hvis den har en tilstandsklasse (`total`, `total_increasing` eller `measurement`), og den har kun historik fra den dag, den blev oprettet. Jo mere historik, jo bedre. Et helt år giver både sommer og vinter.
@@ -189,6 +191,8 @@ If the **Energy dashboard** is set up, the setup fills in the grid meter, solar 
    - Which **sizes** to try, and how much **history** to use.
 
 The calculation runs in the background after setup, once a day, after every change, and when you press **Calculate again** or call the `battery_sizer.calculate` action. It needs at least 30 days that have both energy and prices.
+
+The result is saved, so the sensors show it at once after a restart. If it is less than a day old and made with the same settings, nothing is calculated at startup. Otherwise the calculation waits until Home Assistant has started, so it does not slow the startup down.
 
 ### Which statistics do I pick?
 
