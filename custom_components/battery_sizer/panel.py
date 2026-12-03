@@ -68,6 +68,7 @@ def results_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
             "status_entity": status_entity,
             "expansion": coordinator.settings.is_expansion,
             "lifetime_years": _lifetime(coordinator),
+            "discount_rate": _discount_rate(coordinator),
             "last_run_succeeded": coordinator.last_update_success,
             "error": str(coordinator.last_exception)
             if not coordinator.last_update_success and coordinator.last_exception
@@ -84,6 +85,13 @@ def results_payload(hass: HomeAssistant) -> list[dict[str, Any]]:
 def _lifetime(coordinator: BatterySizerCoordinator) -> float | None:
     try:
         return coordinator.settings.costs().lifetime_years
+    except SettingsError:
+        return None
+
+
+def _discount_rate(coordinator: BatterySizerCoordinator) -> float | None:
+    try:
+        return coordinator.settings.costs().discount_rate
     except SettingsError:
         return None
 
@@ -106,6 +114,7 @@ def _result(result: CalculationResult) -> dict[str, Any]:
             "cycles_per_year": outcome.cycles_per_year,
             "sizes": outcome.table,
             "monthly": outcome.monthly,
+            "lifetime_years": outcome.lifetime_years,
             "existing_annual_savings": round(
                 result.existing_annual_savings.get(strategy, 0.0)
             ),

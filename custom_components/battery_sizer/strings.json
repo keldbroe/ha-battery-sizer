@@ -38,7 +38,7 @@
         "data_description": {
           "buy_price_statistic": "kr/kWh with tariffs, taxes and VAT.",
           "sell_price_statistic": "kr/kWh. A private seller gets no VAT on top.",
-          "sell_deduction": "What your supplier and the grid keep per kWh sold (supplier fee and feed-in tariff). It is subtracted from the sell price. Typically 0.02-0.10 kr/kWh; see your settlement."
+          "sell_deduction": "The fee per kWh sold to whoever buys your power. It is subtracted from the spot price without VAT, which is what you are paid. Typically 0.01-0.05 kr/kWh; see your agreement."
         }
       },
       "check": {
@@ -146,7 +146,7 @@
         "data_description": {
           "buy_price_statistic": "kr/kWh with tariffs, taxes and VAT.",
           "sell_price_statistic": "kr/kWh. A private seller gets no VAT on top.",
-          "sell_deduction": "What your supplier and the grid keep per kWh sold (supplier fee and feed-in tariff). It is subtracted from the sell price. Typically 0.02-0.10 kr/kWh; see your settlement."
+          "sell_deduction": "The fee per kWh sold to whoever buys your power. It is subtracted from the spot price without VAT, which is what you are paid. Typically 0.01-0.05 kr/kWh; see your agreement."
         }
       },
       "check": {
@@ -238,7 +238,7 @@
         "usable_pct": "How much of the battery's nominal capacity may actually be used. Usually 90–95 % for LFP batteries. If the inverter keeps the battery between, say, 10 and 90 %, it is 80 %.",
         "efficiency_pct": "How much of 1 kWh put into the battery comes back out, inverter losses included. Usually 85–92 %; 90 % is a good guess.",
         "grid_limit_kw": "The most you may draw from or send to the grid at a time. **0 = no limit.** 3×25 A is about 17 kW, 3×35 A about 24 kW. It matters most for trading, when the battery charges fast from the grid while the home also uses power.",
-        "sell_deduction": "What your supplier and the grid keep per kWh you sell (trading fee and feed-in tariff). It is taken off the spot price. See your statement; usually 0.02–0.10 kr/kWh.",
+        "sell_deduction": "In Denmark you are paid the spot price without VAT for power you sell, minus a fee per kWh to whoever buys it. This is that fee. See your agreement; usually 0.01–0.05 kr/kWh.",
         "battery_price_per_kwh": "The price of one more kWh of battery: extra modules or cells. For an expansion, this is the price used.\n\nIt also sets the wear: the battery price divided by the cycle life is what each kWh through the battery costs in wear.\n\nExample: 12,000 kr for 16 kWh = 750 kr/kWh.",
         "system_price": "Used **only for a new system** (existing battery = 0).\n\nEnter the price from a quote for a whole system: inverter, battery and installation. With the battery size in that quote, the calculation works out what the system costs beyond the battery and adds it as a fixed price to every size.\n\n**0** = only the battery cells cost anything. A new system then looks far too good.",
         "system_battery_kwh": "How many kWh of battery the quoted system price includes. The battery is taken off (kWh × battery price); the rest is the fixed price for the inverter and installation.\n\nUsed **only for a new system**.",

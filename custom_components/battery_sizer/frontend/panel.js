@@ -45,7 +45,18 @@ const TEXT = {
     npv: "Nutidsværdi",
     investment: "Investering",
     cycles: "Cyklusser pr. år",
+    cyclesWhole: "Cyklusser pr. år (hele batteriet)",
     years: "år",
+    yearsAxis: "År",
+    kr: "kr",
+    krPerYear: "kr/år",
+    paybackOverTime: "Tilbagebetaling over tid",
+    paybackNote: "Hver linje starter med investeringen som et minus og stiger med besparelsen år for år. Hvor den krydser 0, er batteriet betalt hjem. Den slutter ved levetiden, og der er værdien nutidsværdien.",
+    paidBackAfter: "betalt hjem efter",
+    notPaidBack: "betales ikke hjem inden for levetiden",
+    valueAfter: "værdi efter",
+    currentBattery: "Nuværende batteri",
+    withExpansion: "Med udvidelse",
     beyondLifetime: "længere end levetiden",
     bySize: "Efter batteristørrelse",
     byExpansion: "Efter udvidelse",
@@ -106,7 +117,18 @@ const TEXT = {
     npv: "Net present value",
     investment: "Investment",
     cycles: "Cycles per year",
+    cyclesWhole: "Cycles per year (whole battery)",
     years: "years",
+    yearsAxis: "Years",
+    kr: "kr",
+    krPerYear: "kr/year",
+    paybackOverTime: "Payback over time",
+    paybackNote: "Each line starts at minus the investment and rises with the savings year by year. Where it crosses 0, the battery has paid for itself. It ends at the lifetime, where the value is the net present value.",
+    paidBackAfter: "paid back after",
+    notPaidBack: "not paid back within the lifetime",
+    valueAfter: "value after",
+    currentBattery: "Current battery",
+    withExpansion: "With the expansion",
     beyondLifetime: "longer than the lifetime",
     bySize: "By battery size",
     byExpansion: "By expansion",
@@ -138,7 +160,7 @@ const TEXT = {
   },
 };
 
-const METRICS = ["net_present_value", "annual_savings", "payback_years"];
+const METRICS = ["net_present_value", "annual_savings"];
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (c) => ({
@@ -167,6 +189,18 @@ function ticks(min, max, target = 5) {
   const out = [];
   for (let v = start; v <= end + step / 1e6; v += step) out.push(Math.round(v / step) * step);
   return out;
+}
+
+// Whole years from 0 that end exactly at ``last`` when a step allows it,
+// so the lifetime is the last label.
+function yearTicks(last, most) {
+  for (const step of [1, 2, 3, 4, 5, 6, 10, 15, 20, 25]) {
+    const count = last / step;
+    if (count >= 2 && count <= most - 1 && Math.abs(count - Math.round(count)) < 1e-9) {
+      return Array.from({ length: Math.round(count) + 1 }, (_, i) => i * step);
+    }
+  }
+  return ticks(0, last, most - 1).filter((x) => x >= 0);
 }
 
 class BatterySizerPanel extends HTMLElement {
@@ -622,16 +656,22 @@ class BatterySizerPanel extends HTMLElement {
         ${this._legend(strategies)}
       </div>
       <div class="card">
+        <h2>${t.paybackOverTime}</h2>
+        ${this._paybackChart(entry, result, strategies)}
+        ${this._legend(strategies, (s) => `${entry.expansion ? "+" : ""}${this._kwh(this._shownKwh(result.strategies[s]))}`)}
+        <p class="note">${t.paybackNote}</p>
+      </div>
+      <div class="card">
         <h2>${entry.expansion ? t.monthlyExtra : t.monthlySavings}</h2>
         ${this._monthlyChart(result, strategies)}
-        ${this._legend(strategies, (s) => this._kwh(this._shownKwh(result.strategies[s])))}
+        ${this._legend(strategies, (s) => `${entry.expansion ? "+" : ""}${this._kwh(this._shownKwh(result.strategies[s]))}`)}
       </div>
       <div class="card">
         <div class="card-head">
           <h2>${t.energy}</h2>
           ${this._strategyTabs(strategies)}
         </div>
-        ${this._energyChart(result.strategies[this._strategy])}
+        ${this._energyChart(entry, result.strategies[this._strategy])}
       </div>
       <div class="card">
         <div class="card-head">
@@ -744,7 +784,6 @@ class BatterySizerPanel extends HTMLElement {
   _metricName(metric, entry) {
     const t = this._t;
     if (metric === "net_present_value") return t.npv;
-    if (metric === "payback_years") return t.payback;
     return entry.expansion ? t.extraSavings : t.savings;
   }
 
@@ -777,7 +816,7 @@ class BatterySizerPanel extends HTMLElement {
         <dt>${t.payback}</dt><dd>${payback}</dd>
         <dt>${t.npv}</dt><dd class="${(o.net_present_value ?? 0) < 0 ? "negative" : ""}">${this._kr(o.net_present_value)}</dd>
         <dt>${t.investment}</dt><dd>${this._kr(o.investment)}</dd>
-        <dt>${t.cycles}</dt><dd>${this._number(o.cycles_per_year)}</dd>
+        <dt>${entry.expansion ? t.cyclesWhole : t.cycles}</dt><dd>${this._number(o.cycles_per_year)}</dd>
       </dl>
     </div>`;
   }
@@ -802,77 +841,107 @@ class BatterySizerPanel extends HTMLElement {
       .join("")}</div>`;
   }
 
-  _rowValue(row, metric) {
-    if (metric === "payback_years") {
-      return row.annual_savings > 0 ? row.investment / row.annual_savings : null;
-    }
-    return row[metric];
-  }
-
   _sizeChart(entry, result, strategies) {
     const t = this._t;
-    const metric = this._metric;
-    const series = strategies.map((s) => ({
-      strategy: s,
-      shown: this._shownKwh(result.strategies[s]),
-      points: result.strategies[s].sizes
-        .map((row) => ({ x: row.kwh, y: this._rowValue(row, metric) }))
-        .filter((p) => p.y !== null && p.y !== undefined && Number.isFinite(p.y)),
-    }));
+    const metric = this._metric === "annual_savings" ? "annual_savings" : "net_present_value";
+    const series = strategies.map((s) => {
+      const points = result.strategies[s].sizes
+        .map((row) => ({ x: row.kwh, y: row[metric] }))
+        .filter((p) => p.y !== null && p.y !== undefined && Number.isFinite(p.y));
+      // No battery (or nothing added) saves nothing and costs nothing.
+      if (points.length && !points.some((p) => p.x === 0)) points.unshift({ x: 0, y: 0, origin: true });
+      return { strategy: s, shown: this._shownKwh(result.strategies[s]), points };
+    });
     const all = series.flatMap((s) => s.points);
     if (!all.length) return `<div class="empty">${t.noData}</div>`;
-    const lifetime = entry.lifetime_years;
-    let ys = all.map((p) => p.y);
-    if (metric === "payback_years") {
-      // Very long payback times would flatten everything else.
-      const cap = Math.max(lifetime ? lifetime * 2 : 30, 5);
-      ys = ys.map((y) => Math.min(y, cap));
-    }
-    const yMin = Math.min(0, ...ys);
-    const yMax = Math.max(0, ...ys, metric === "payback_years" && lifetime ? lifetime : 0);
-    const yTicks = ticks(yMin, yMax, this._compact ? 4 : 5);
+    const ys = all.map((p) => p.y);
+    const yTicks = ticks(Math.min(0, ...ys), Math.max(0, ...ys), this._compact ? 4 : 5);
     const xs = all.map((p) => p.x);
-    const xTicks = ticks(Math.min(0, ...xs), Math.max(...xs), this._compact ? 4 : 6).filter((x) => x >= 0);
-    const chart = this._frame(xTicks, yTicks, (v) => this._axisValue(v, metric), (v) => this._number(v, v % 1 ? 1 : 0));
+    const xTicks = ticks(0, Math.max(...xs), this._compact ? 4 : 6).filter((x) => x >= 0);
+    const chart = this._frame(xTicks, yTicks, (v) => this._axisValue(v), (v) => this._number(v, v % 1 ? 1 : 0),
+      metric === "annual_savings" ? t.krPerYear : t.kr);
     const { sx, sy } = chart;
-    const clampY = (y) => Math.max(yTicks[0], Math.min(yTicks[yTicks.length - 1], y));
     let marks = "";
     if (yTicks[0] < 0) {
       marks += `<line class="zero" x1="${sx(xTicks[0])}" x2="${sx(xTicks[xTicks.length - 1])}" y1="${sy(0)}" y2="${sy(0)}"/>`;
     }
-    if (metric === "payback_years" && lifetime) {
-      marks += `<line class="limit" x1="${sx(xTicks[0])}" x2="${sx(xTicks[xTicks.length - 1])}" y1="${sy(lifetime)}" y2="${sy(lifetime)}"/>
-        <text class="limit-label" x="${sx(xTicks[0]) + 6}" y="${sy(lifetime) - 6}" text-anchor="start">${t.lifetime} ${this._number(lifetime)} ${t.years}</text>`;
-    }
     for (const s of series) {
       if (!s.points.length) continue;
-      const path = s.points
-        .map((p, i) => `${i ? "L" : "M"}${sx(p.x).toFixed(1)},${sy(clampY(p.y)).toFixed(1)}`)
-        .join(" ");
+      const path = s.points.map((p, i) => `${i ? "L" : "M"}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`).join(" ");
       marks += `<path d="${path}" fill="none" stroke="${COLORS[s.strategy]}" stroke-width="${this._compact ? 2 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
       for (const p of s.points) {
+        if (p.origin) continue;
         const isShown = p.x === s.shown;
         if (!isShown && this._compact && s.points.length > 12) continue;
-        marks += `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(clampY(p.y)).toFixed(1)}" r="${isShown ? (this._compact ? 5 : 6) : 3}"
+        marks += `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="${isShown ? (this._compact ? 5 : 6) : 3}"
           fill="${isShown ? COLORS[s.strategy] : "var(--card-background-color, #fff)"}"
           stroke="${COLORS[s.strategy]}" stroke-width="${this._compact ? 1.5 : 2}">
-          <title>${t.strategies[s.strategy]} · ${this._kwh(p.x)}: ${this._valueText(p.y, metric)}</title></circle>`;
+          <title>${t.strategies[s.strategy]} · ${entry.expansion ? "+" : ""}${this._kwh(p.x)}: ${this._kr(Math.round(p.y))}</title></circle>`;
       }
     }
     return chart.svg(marks, entry.expansion ? `${t.added} (kWh)` : `${t.size} (kWh)`);
   }
 
-  _axisValue(value, metric) {
-    if (metric === "payback_years") return this._number(value, value % 1 ? 1 : 0);
+  // The option shown for each strategy, year by year: minus the investment
+  // at year 0, plus the (discounted) savings, up to the option's lifetime.
+  _paybackChart(entry, result, strategies) {
+    const t = this._t;
+    const rate = entry.discount_rate || 0;
+    const worth = (years) => (Math.abs(rate) < 1e-12 ? years : (1 - Math.pow(1 + rate, -years)) / rate);
+    const lines = strategies
+      .map((s) => {
+        const o = result.strategies[s];
+        const life = o.lifetime_years ?? entry.lifetime_years;
+        if (!o.investment || o.annual_savings === null || o.annual_savings === undefined || !life) return null;
+        const value = (years) => -o.investment + o.annual_savings * worth(years);
+        let paidBack = null;
+        if (o.annual_savings > 0 && value(life) >= 0) {
+          let low = 0, high = life;
+          for (let i = 0; i < 40; i++) {
+            const mid = (low + high) / 2;
+            if (value(mid) < 0) low = mid; else high = mid;
+          }
+          paidBack = high;
+        }
+        return { strategy: s, outcome: o, life, value, paidBack };
+      })
+      .filter(Boolean);
+    if (!lines.length) return `<div class="empty">${t.noData}</div>`;
+    const lifetime = entry.lifetime_years || Math.max(...lines.map((l) => l.life));
+    const xMax = Math.max(lifetime, ...lines.map((l) => l.life));
+    const ys = lines.flatMap((l) => [l.value(0), l.value(l.life)]);
+    const yTicks = ticks(Math.min(0, ...ys), Math.max(0, ...ys), this._compact ? 4 : 6);
+    const xTicks = yearTicks(xMax, this._compact ? 5 : 9);
+    const chart = this._frame(xTicks, yTicks, (v) => this._axisValue(v), (v) => this._number(v, v % 1 ? 1 : 0), t.kr);
+    const { sx, sy } = chart;
+    let marks = `<line class="zero" x1="${sx(0)}" x2="${sx(xMax)}" y1="${sy(0)}" y2="${sy(0)}"/>`;
+    marks += `<line class="limit" x1="${sx(lifetime)}" x2="${sx(lifetime)}" y1="${sy(yTicks[0])}" y2="${sy(yTicks[yTicks.length - 1])}"/>
+      <text class="limit-label" x="${sx(lifetime) - 6}" y="${sy(yTicks[0]) - 6}" text-anchor="end">${t.lifetime} ${this._number(lifetime)} ${t.years}</text>`;
+    for (const l of lines) {
+      const color = COLORS[l.strategy];
+      const steps = 60;
+      const path = Array.from({ length: steps + 1 }, (_, i) => (l.life * i) / steps)
+        .map((x, i) => `${i ? "L" : "M"}${sx(x).toFixed(1)},${sy(l.value(x)).toFixed(1)}`)
+        .join(" ");
+      const name = `${t.strategies[l.strategy]} · ${entry.expansion ? "+" : ""}${this._kwh(this._shownKwh(l.outcome))}`;
+      marks += `<path d="${path}" fill="none" stroke="${color}" stroke-width="${this._compact ? 2 : 2.5}" stroke-linecap="round"/>`;
+      marks += `<circle cx="${sx(0).toFixed(1)}" cy="${sy(l.value(0)).toFixed(1)}" r="3" fill="var(--card-background-color, #fff)" stroke="${color}" stroke-width="2">
+        <title>${name}: ${t.investment} ${this._kr(l.outcome.investment)}</title></circle>`;
+      marks += `<circle cx="${sx(l.life).toFixed(1)}" cy="${sy(l.value(l.life)).toFixed(1)}" r="3" fill="var(--card-background-color, #fff)" stroke="${color}" stroke-width="2">
+        <title>${name}: ${t.valueAfter} ${this._number(l.life, l.life % 1 ? 1 : 0)} ${t.years}: ${this._kr(Math.round(l.value(l.life)))}</title></circle>`;
+      if (l.paidBack !== null) {
+        marks += `<circle cx="${sx(l.paidBack).toFixed(1)}" cy="${sy(0).toFixed(1)}" r="${this._compact ? 5 : 6}" fill="${color}" stroke="var(--card-background-color, #fff)" stroke-width="1.5">
+          <title>${name}: ${t.paidBackAfter} ${this._number(l.paidBack, 1)} ${t.years}</title></circle>`;
+      }
+    }
+    return chart.svg(marks, t.yearsAxis);
+  }
+
+  _axisValue(value) {
     const abs = Math.abs(value);
     if (abs >= 1e6) return `${this._number(value / 1e6, 1)} mio`;
     if (abs >= 1e4) return `${this._number(value / 1e3)}k`;
     return this._number(value);
-  }
-
-  _valueText(value, metric) {
-    if (metric === "payback_years") return `${this._number(value, 1)} ${this._t.years}`;
-    return this._kr(Math.round(value));
   }
 
   _monthlyChart(result, strategies) {
@@ -887,7 +956,7 @@ class BatterySizerPanel extends HTMLElement {
     const values = groups.flatMap((g) => g.bars.map((b) => b.value)).filter((v) => v !== null);
     if (!values.length) return `<div class="empty">${t.noData}</div>`;
     const yTicks = ticks(Math.min(0, ...values), Math.max(0, ...values), this._compact ? 4 : 5);
-    const chart = this._bandFrame(groups.map((g) => g.label), yTicks, (v) => this._axisValue(v, "kr"));
+    const chart = this._bandFrame(groups.map((g) => g.label), yTicks, (v) => this._axisValue(v));
     const { band, sy } = chart;
     let marks = "";
     const width = band.width / (strategies.length + (this._compact ? 0.4 : 0.8));
@@ -905,37 +974,55 @@ class BatterySizerPanel extends HTMLElement {
     if (yTicks[0] < 0) {
       marks += `<line class="zero" x1="${chart.left}" x2="${chart.right}" y1="${sy(0)}" y2="${sy(0)}"/>`;
     }
-    return chart.svg(marks);
+    return chart.svg(marks, t.kr);
   }
 
-  _energyChart(outcome) {
+  _energyChart(entry, outcome) {
     const t = this._t;
     const rows = outcome?.monthly || [];
     if (!rows.some((r) => r.delivered_kwh !== null)) return `<div class="empty">${t.noData}</div>`;
+    const color = COLORS[this._strategy];
     const parts = [
-      { key: "delivered_kwh", label: t.delivered, color: COLORS[this._strategy] },
-      { key: "sold_kwh", label: t.sold, color: "var(--secondary-text-color, #727272)" },
+      { key: "delivered_kwh", label: t.delivered, opacity: 1 },
+      { key: "sold_kwh", label: t.sold, opacity: 0.55, grey: true },
     ];
-    const totals = rows.map((r) => parts.reduce((sum, p) => sum + (r[p.key] || 0), 0));
+    // With a battery already, each month has two bars: the battery you have,
+    // and the whole battery after the expansion.
+    const existing = entry.expansion ? outcome.existing_monthly || [] : [];
+    const bars = existing.length
+      ? [
+          { rows: existing, label: t.currentBattery, faded: true },
+          { rows, label: t.withExpansion, faded: false },
+        ]
+      : [{ rows, label: "", faded: false }];
+    const total = (r) => parts.reduce((sum, p) => sum + (r?.[p.key] || 0), 0);
     const grid = rows.map((r) => r.charged_grid_kwh || 0);
-    const yTicks = ticks(0, Math.max(1, ...totals, ...grid), this._compact ? 4 : 5);
+    const yMax = Math.max(1, ...bars.flatMap((b) => b.rows.map(total)), ...grid);
+    const yTicks = ticks(0, yMax, this._compact ? 4 : 5);
     const chart = this._bandFrame(t.months, yTicks, (v) => this._number(v));
     const { band, sy } = chart;
     let marks = "";
-    const width = band.width * 0.6;
-    rows.forEach((row, i) => {
-      let base = 0;
-      const x = band.start(i) + (band.width - width) / 2;
-      for (const part of parts) {
-        const value = row[part.key] || 0;
-        if (value <= 0) continue;
-        const y1 = sy(base + value);
-        const y0 = sy(base);
-        marks += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${width.toFixed(1)}" height="${Math.max(0.5, y0 - y1).toFixed(1)}"
-          fill="${part.color}" opacity="${part.key === "sold_kwh" ? 0.55 : 1}">
-          <title>${t.months[i]} · ${part.label}: ${this._kwh(value)}</title></rect>`;
-        base += value;
-      }
+    const groupWidth = band.width * (bars.length > 1 ? 0.8 : 0.6);
+    const barWidth = groupWidth / bars.length;
+    t.months.forEach((month, i) => {
+      bars.forEach((bar, bi) => {
+        const row = bar.rows[i];
+        if (!row) return;
+        let base = 0;
+        const x = band.start(i) + (band.width - groupWidth) / 2 + bi * barWidth;
+        for (const part of parts) {
+          const value = row[part.key] || 0;
+          if (value <= 0) continue;
+          const y1 = sy(base + value);
+          const y0 = sy(base);
+          const fill = part.grey ? "var(--secondary-text-color, #727272)" : color;
+          const opacity = part.opacity * (bar.faded ? 0.45 : 1);
+          marks += `<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${Math.max(1, barWidth - 1.5).toFixed(1)}" height="${Math.max(0.5, y0 - y1).toFixed(1)}"
+            fill="${fill}" opacity="${opacity}">
+            <title>${month}${bar.label ? ` · ${bar.label}` : ""} · ${part.label}: ${this._kwh(value)}</title></rect>`;
+          base += value;
+        }
+      });
     });
     const hasGrid = grid.some((v) => v > 0.05);
     if (hasGrid) {
@@ -948,9 +1035,14 @@ class BatterySizerPanel extends HTMLElement {
           <title>${t.months[i]} · ${t.fromGrid}: ${this._kwh(v)}</title></circle>`;
       });
     }
+    const swatch = (part, faded) =>
+      `<i style="background:${part.grey ? "var(--secondary-text-color, #727272)" : color};opacity:${part.opacity * (faded ? 0.45 : 1)}"></i>`;
     const legend = `<div class="legend">
-      ${parts.map((p) => `<span><i style="background:${p.color};opacity:${p.key === "sold_kwh" ? 0.55 : 1}"></i>${p.label}</span>`).join("")}
-      ${hasGrid ? `<span><i class="dash"></i>${t.fromGrid}</span>` : ""}
+      ${bars.length > 1
+        ? bars.map((b) => `<span>${swatch(parts[0], b.faded)}${b.label}</span>`).join("")
+        : `<span>${swatch(parts[0], false)}${parts[0].label}</span>`}
+      <span>${swatch(parts[1], false)}${parts[1].label}</span>
+      ${hasGrid ? `<span><i class="dash"></i>${t.fromGrid}${bars.length > 1 ? ` (${t.withExpansion.toLowerCase()})` : ""}</span>` : ""}
     </div>`;
     return chart.svg(marks, "kWh") + legend;
   }
@@ -980,7 +1072,7 @@ class BatterySizerPanel extends HTMLElement {
         <th>${t.investment}</th>
         <th>${t.payback} (${t.years})</th>
         <th>${t.npv}</th>
-        <th>${t.cycles}</th>
+        <th>${entry.expansion ? t.cyclesWhole : t.cycles}</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
@@ -989,9 +1081,9 @@ class BatterySizerPanel extends HTMLElement {
 
   // ---------- chart frames ----------
 
-  _frame(xTicks, yTicks, yLabel, xLabel) {
+  _frame(xTicks, yTicks, yLabel, xLabel, yCaption) {
     const W = this._chartWidth, H = this._compact ? 230 : 300;
-    const left = this._compact ? 44 : 56, right = W - 10, top = 14, bottom = H - 40;
+    const left = this._compact ? 44 : 56, right = W - 10, top = yCaption ? 26 : 14, bottom = H - 40;
     const [x0, x1] = [xTicks[0], xTicks[xTicks.length - 1]];
     const [y0, y1] = [yTicks[0], yTicks[yTicks.length - 1]];
     const sx = (x) => left + ((x - x0) / (x1 - x0 || 1)) * (right - left);
@@ -1012,6 +1104,7 @@ class BatterySizerPanel extends HTMLElement {
       svg: (marks, caption) => `<svg viewBox="0 0 ${W} ${H}" role="img" preserveAspectRatio="xMidYMid meet">
         ${grid}${marks}
         ${caption ? `<text class="axis caption" x="${(left + right) / 2}" y="${H - 4}" text-anchor="middle">${caption}</text>` : ""}
+        ${yCaption ? `<text class="axis" x="${left - 8}" y="${top - 14}" text-anchor="end">${yCaption}</text>` : ""}
       </svg>`,
     };
   }
